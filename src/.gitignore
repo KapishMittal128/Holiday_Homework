@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.agents/
+backup/
+video/
+STATE.md
+task.md
+agents/
+*.local
+.env
+.env.*
