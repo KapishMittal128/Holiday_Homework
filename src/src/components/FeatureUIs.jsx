@@ -497,8 +497,10 @@ function smartComplete(partial) {
 
 // ─── Optical VLC helpers ───────────────────────────────────────────────────
 // Protocol: PREAMBLE(0xAA) + LEN(1B) + DATA(NB) + XOR_CHECKSUM(1B)
-// Bit clock: 60ms/bit (16 bps). Max 5s = 83 bits = ~7 ASCII chars.
-const BIT_MS = 60
+// Bit clock: 100ms/bit (10 bps). 3 frames/bit at 30fps.
+// RED screen = bit 1, BLUE screen = bit 0 — color ratio defeats auto-exposure.
+// "HI" = 40 bits = 4.0s. Max 5s = 50 bits = ~2 data bytes.
+const BIT_MS = 100
 const MAX_TX_MS = 5000  // hard 5-second limit for both TX and RX
 
 function buildBitStream(text) {
@@ -560,6 +562,35 @@ function decodeBitStream(bits) {
   }
 
   return bestPartial || null
+}
+
+// Direct decoder — used after preamble is already confirmed and collected=[].
+// Reads bits as [LEN(8)] [DATA(LEN×8)] [CHECKSUM(8)], no preamble search.
+// Shows partial chars instantly as they arrive bit-by-bit.
+function decodeDirect(bits) {
+  const readByte = (arr, off) => {
+    if (off + 8 > arr.length) return null
+    return parseInt(arr.slice(off, off + 8).join(''), 2)
+  }
+  if (bits.length < 8) return null
+  const len = readByte(bits, 0)
+  if (!len || len > 20) return null
+
+  const dataBytes = []
+  for (let j = 0; j < len; j++) {
+    const b = readByte(bits, 8 + j * 8)
+    if (b === null) return dataBytes.length ? { partial: new TextDecoder().decode(new Uint8Array(dataBytes)) } : null
+    if (b < 9 || (b > 13 && b < 32) || b > 126) return null  // invalid char
+    dataBytes.push(b)
+  }
+  if (!dataBytes.length) return null
+
+  const text = new TextDecoder().decode(new Uint8Array(dataBytes))
+  const csOff = 8 + len * 8
+  const cs = readByte(bits, csOff)
+  if (cs === null) return { partial: text }  // data complete, awaiting checksum
+  const expected = dataBytes.reduce((a, b) => a ^ b, 0)
+  return cs === expected ? { text } : { text, soft: true }
 }
 
 export function BlackoutOpsUI() {
@@ -670,7 +701,6 @@ export function BlackoutOpsUI() {
     let lastEdgeTime = null
     let collected = []
     let calBitMs = BIT_MS
-    let lumMin = 255, lumMax = 0
 
     const finalize = (res) => {
       clearInterval(rxIntervalRef.current)
@@ -685,7 +715,7 @@ export function BlackoutOpsUI() {
     }
 
     const tryDecode = (snap) => {
-      const res = decodeBitStream(snap)
+      const res = decodeDirect(snap)
       if (!res) return
       if (res.partial) {
         setPartialText(res.partial)
@@ -695,7 +725,7 @@ export function BlackoutOpsUI() {
       if (res.soft) {
         setPartialText(res.text + ' (?)')
         setRxSuggestions(smartComplete(res.text))
-        if (snap.length > (8 + 8 + res.text.length * 8 + 8) * 1.5) finalize({ text: res.text })
+        if (snap.length > (8 + res.text.length * 8 + 8) * 1.5) finalize({ text: res.text })
         return
       }
       if (res.text) finalize(res)
@@ -706,7 +736,7 @@ export function BlackoutOpsUI() {
       const run = Math.max(1, Math.round((Date.now() - lastEdgeTime) / calBitMs))
       for (let j = 0; j < run; j++) collected.push(lastRawBit)
       const snap = [...collected]; setRxBits(snap)
-      const res = decodeBitStream(snap)
+      const res = decodeDirect(snap)
       if (res?.partial || res?.soft) {
         const txt = res.partial || res.text
         setPartialText(res.soft ? txt + ' (?)' : txt)
@@ -728,37 +758,35 @@ export function BlackoutOpsUI() {
       canvas.width = 64; canvas.height = 48
       ctx.drawImage(video, 0, 0, 64, 48)
       const data = ctx.getImageData(8, 6, 48, 36).data
-      let lum = 0, n = 0
-      for (let i = 0; i < data.length; i += 4) { lum += (data[i] + data[i+1] + data[i+2]) / 3; n++ }
-      const avg = lum / n
-      lumMin = Math.min(lumMin, avg)
-      lumMax = Math.max(lumMax, avg)
-      if (lumMax - lumMin < 25) return
-      const threshold = (lumMin + lumMax) / 2
-      const bit = avg > threshold ? 1 : 0
+      // ── COLOR-RATIO SAMPLER ─────────────────────────────────────────────
+      // RED screen (bit=1): R >> B.  BLUE screen (bit=0): B >> R.
+      // Auto-exposure scales R and B equally → ratio is preserved always.
+      let r = 0, b = 0, n = 0
+      for (let i = 0; i < data.length; i += 4) { r += data[i]; b += data[i + 2]; n++ }
+      const avgR = r / n, avgB = b / n
+      const diff = avgR - avgB
+      if (Math.abs(diff) < 20) return  // ambiguous frame — skip
+      const bit = diff > 0 ? 1 : 0    // RED=1, BLUE=0
       const now = Date.now()
       if (bit === lastRawBit) return
 
       if (phase === 'searching') {
         edgeLog.push({ bit, t: now })
         if (edgeLog.length > 14) edgeLog.shift()
-        if (edgeLog.length >= 5) {
-          const tail = edgeLog.slice(-5)
+        if (edgeLog.length >= 8) {
+          const tail = edgeLog.slice(-8)
           let valid = true
           const gaps = []
           for (let i = 1; i < tail.length; i++) {
             const gap = tail[i].t - tail[i-1].t
-            if (tail[i].bit === tail[i-1].bit || gap < 50 || gap > 220) { valid = false; break }
+            if (tail[i].bit === tail[i-1].bit || gap < 50 || gap > 250) { valid = false; break }
             gaps.push(gap)
           }
           if (valid) {
             calBitMs = gaps.reduce((a, b) => a + b, 0) / gaps.length
             phase = 'locked'
             setRxPhase('locked')
-            // FIX: start empty — let decoder scan for preamble naturally
-            // Do NOT pre-seed with [1,0,1,0,1,0,1,0] which caused extra bits from
-            // remaining preamble edges being added on top of the seeded preamble.
-            collected = []
+            collected = []   // preamble done — collect data from here
             lastEdgeTime = now
           }
         }
@@ -770,7 +798,7 @@ export function BlackoutOpsUI() {
           tryDecode(snap)
         }
         clearTimeout(rxFlushRef.current)
-        rxFlushRef.current = setTimeout(flush, calBitMs * 3)
+        rxFlushRef.current = setTimeout(flush, calBitMs * 4)
       }
       lastRawBit = bit
       lastEdgeTime = now
@@ -791,7 +819,7 @@ export function BlackoutOpsUI() {
         for (let j = 0; j < run; j++) finalSnap.push(lastRawBit)
       }
 
-      const res = decodeBitStream(finalSnap)
+      const res = decodeDirect(finalSnap)
       if (res?.text) {
         setRxStatus('done'); setRxResult(res); setPartialText(res.text); setRxSuggestions([])
       } else if (res?.partial || res?.soft) {
@@ -848,7 +876,7 @@ export function BlackoutOpsUI() {
   if (vlcMode === 'TX') return (
     <div
       className="fixed inset-0 z-[9999] flex flex-col items-center justify-center cursor-pointer select-none"
-      style={{ backgroundColor: currentBit === 1 ? '#FFFFFF' : '#000000', transition: 'background-color 60ms linear' }}
+      style={{ backgroundColor: currentBit === 1 ? '#FF0000' : '#0000FF', transition: `background-color ${BIT_MS}ms step-start` }}
       onClick={stopTx}
     >
       {txDone ? (
@@ -859,9 +887,9 @@ export function BlackoutOpsUI() {
         </div>
       ) : (
         <div className="text-center" style={{ color: currentBit === 1 ? '#000' : '#fff' }}>
-          <div className="text-6xl font-black mb-2">{currentBit === 1 ? '█' : '░'}</div>
-          <div className="text-sm font-mono opacity-60">BIT {txIndex + 1} / {txBits.length}</div>
-          <div className="mt-4 text-xs opacity-40">Tap to abort</div>
+          <div className="text-6xl font-black mb-2">{currentBit === 1 ? '🔴' : '🔵'}</div>
+          <div className="text-sm font-mono" style={{color:'#fff'}}>BIT {txIndex + 1} / {txBits.length}</div>
+          <div className="mt-4 text-xs opacity-60" style={{color:'#fff'}}>Tap to abort</div>
         </div>
       )}
     </div>
@@ -1085,7 +1113,7 @@ export function BlackoutOpsUI() {
           </div>
 
           <div className="text-gray-700 text-[10px] border-t border-gray-800 pt-2">
-            60ms/bit · 16bps · 5s max · preamble-locked · smart completion
+            100ms/bit · 10bps · 5s max · RED=1 BLUE=0 · color-ratio decode
           </div>
         </div>
       </div>

@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TACAI — Tactical AI Combat Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --red:#E8192C;--red-dark:#A50F1C;--red-dim:#3d0a0f;
+  --black:#080808;--dark:#0e0e0e;--surface:#141414;--surface2:#1a1a1a;--surface3:#222;
+  --border:#2a2a2a;--border-bright:#3d3d3d;
+  --text:#f0f0f0;--muted:#888;--dim:#555;
+  --green:#00ff6a;--amber:#ffaa00;--cyan:#00e5ff;
+  --font-mono:'Share Tech Mono',monospace;
+  --font-display:'Bebas Neue',sans-serif;
+  --font-body:'DM Sans',sans-serif;
+}
+html{scroll-behavior:smooth}
+body{background:var(--black);color:var(--text);font-family:var(--font-body);overflow-x:hidden;cursor:crosshair}
+a{color:inherit;text-decoration:none}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:#0e0e0e}
+::-webkit-scrollbar-thumb{background:var(--red)}
+
+/* ── NOISE OVERLAY ── */
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");opacity:.4;pointer-events:none;z-index:9999}
+
+/* ── NAV ── */
+nav{position:fixed;top:0;left:0;right:0;z-index:1000;background:rgba(8,8,8,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 3rem;height:64px}
+.nav-logo{font-family:var(--font-display);font-size:2rem;letter-spacing:.1em;color:var(--red)}
+.nav-logo span{color:var(--text)}
+.nav-links{display:flex;gap:2rem;align-items:center}
+.nav-links a{font-family:var(--font-mono);font-size:.75rem;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);transition:.2s}
+.nav-links a:hover{color:var(--red)}
+.nav-status{display:flex;align-items:center;gap:.5rem;font-family:var(--font-mono);font-size:.7rem;color:var(--green)}
+.nav-status::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.nav-emergency-btn{background:var(--red);color:#fff;font-family:var(--font-mono);font-size:.7rem;letter-spacing:.1em;border:none;padding:.5rem 1.2rem;cursor:pointer;text-transform:uppercase;transition:.2s}
+.nav-emergency-btn:hover{background:var(--red-dark)}
+
+/* ── HERO ── */
+#hero{min-height:100vh;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;padding-top:64px}
+.hero-grid-bg{position:absolute;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:60px 60px;opacity:.35}
+.hero-scan{position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--red),transparent);animation:scan 4s ease-in-out infinite}
+@keyframes scan{0%{top:0;opacity:1}100%{top:100%;opacity:0}}
+.hero-inner{position:relative;z-index:2;max-width:1200px;margin:0 auto;padding:0 3rem;display:grid;grid-template-columns:1fr 1fr;gap:4rem;align-items:center}
+.hero-tag{font-family:var(--font-mono);font-size:.7rem;letter-spacing:.25em;color:var(--red);text-transform:uppercase;margin-bottom:1.5rem;display:flex;align-items:center;gap:.75rem}
+.hero-tag::before{content:'';display:inline-block;width:30px;height:1px;background:var(--red)}
+.hero-title{font-family:var(--font-display);font-size:clamp(3rem,6vw,7rem);line-height:.95;letter-spacing:.02em;margin-bottom:1.5rem}
+.hero-title .accent{color:var(--red);display:block}
+.hero-subtitle{font-size:1rem;color:var(--muted);line-height:1.8;max-width:480px;margin-bottom:2.5rem}
+.hero-cta-row{display:flex;gap:1rem;flex-wrap:wrap}
+.btn-primary{background:var(--red);color:#fff;font-family:var(--font-mono);font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;padding:.85rem 2rem;border:none;cursor:pointer;transition:.2s;display:inline-block}
+.btn-primary:hover{background:var(--red-dark);transform:translateY(-1px)}
+.btn-outline{background:transparent;color:var(--text);font-family:var(--font-mono);font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;padding:.85rem 2rem;border:1px solid var(--border-bright);cursor:pointer;transition:.2s;display:inline-block}
+.btn-outline:hover{border-color:var(--red);color:var(--red)}
+.hero-stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);margin-top:2.5rem;border:1px solid var(--border)}
+.hero-stat{background:var(--dark);padding:1.2rem 1rem;text-align:center}
+.hero-stat-val{font-family:var(--font-display);font-size:2.2rem;color:var(--red)}
+.hero-stat-lbl{font-family:var(--font-mono);font-size:.6rem;letter-spacing:.15em;color:var(--muted);text-transform:uppercase;margin-top:.25rem}
+
+/* HERO RIGHT – live feed */
+.hero-terminal{background:var(--surface);border:1px solid var(--border-bright);padding:1.5rem;font-family:var(--font-mono);font-size:.78rem;color:var(--green)}
+.terminal-bar{display:flex;align-items:center;gap:.5rem;margin-bottom:1rem;padding-bottom:.75rem;border-bottom:1px solid var(--border)}
+.t-dot{width:8px;height:8px;border-radius:50%}
+.t-dot.red{background:#ff5f57}.t-dot.yellow{background:#febc2e}.t-dot.green{background:#28c840}
+.terminal-bar span{color:var(--muted);font-size:.65rem;letter-spacing:.1em;margin-left:auto}
+.t-line{margin:.3rem 0;color:var(--muted)}
+.t-line .cmd{color:var(--green)}
+.t-line .val{color:var(--cyan)}
+.t-line .warn{color:var(--amber)}
+.t-line .danger{color:var(--red)}
+.t-cursor{display:inline-block;width:8px;height:13px;background:var(--green);animation:blink 1s step-end infinite;vertical-align:middle}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* ── SECTION BASE ── */
+section{padding:6rem 3rem;max-width:1300px;margin:0 auto}
+.section-eyebrow{font-family:var(--font-mono);font-size:.65rem;letter-spacing:.3em;color:var(--red);text-transform:uppercase;margin-bottom:1rem;display:flex;align-items:center;gap:.75rem}
+.section-eyebrow::after{content:'';flex:1;height:1px;background:var(--border)}
+.section-title{font-family:var(--font-display);font-size:clamp(2rem,4vw,4rem);line-height:1;margin-bottom:1rem}
+.section-desc{color:var(--muted);max-width:600px;line-height:1.9;margin-bottom:3rem}
+
+/* ── DIVIDERS ── */
+.divider{height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);margin:0 3rem}
+.divider-red{height:1px;background:linear-gradient(90deg,transparent,var(--red-dim),transparent);margin:0}
+
+/* ── TICKER ── */
+.ticker-wrap{background:var(--red);overflow:hidden;padding:.4rem 0;border-top:1px solid #ff3344;border-bottom:1px solid #ff3344}
+.ticker-inner{display:flex;gap:0;white-space:nowrap;animation:ticker 30s linear infinite}
+.ticker-item{font-family:var(--font-mono);font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;padding:0 2rem;color:#fff;border-right:1px solid rgba(255,255,255,.3)}
+@keyframes ticker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* ── CAPABILITIES GRID ── */
+#capabilities .cap-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border)}
+.cap-card{background:var(--surface);padding:2rem;transition:.3s;cursor:default;position:relative;overflow:hidden}
+.cap-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--red);transform:scaleX(0);transform-origin:left;transition:.3s}
+.cap-card:hover::before{transform:scaleX(1)}
+.cap-card:hover{background:var(--surface2)}
+.cap-num{font-family:var(--font-display);font-size:3.5rem;color:var(--red-dim);line-height:1;margin-bottom:1rem}
+.cap-icon{font-size:1.5rem;margin-bottom:.75rem;filter:grayscale(1) brightness(2)}
+.cap-title{font-family:var(--font-display);font-size:1.5rem;letter-spacing:.05em;margin-bottom:.75rem}
+.cap-body{font-size:.85rem;color:var(--muted);line-height:1.8}
+.cap-tag{display:inline-block;font-family:var(--font-mono);font-size:.6rem;letter-spacing:.12em;color:var(--red);border:1px solid var(--red-dim);padding:.25rem .6rem;margin-top:1rem}
+
+/* ── CHATBOT DEMO ── */
+#demo{background:var(--dark);padding:6rem 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.demo-inner{max-width:1300px;margin:0 auto;padding:0 3rem;display:grid;grid-template-columns:1fr 1.2fr;gap:4rem;align-items:start}
+.demo-info .section-desc{margin-bottom:2rem}
+.feature-list{list-style:none}
+.feature-list li{display:flex;align-items:flex-start;gap:.75rem;padding:.75rem 0;border-bottom:1px solid var(--border);font-size:.85rem;color:var(--muted)}
+.feature-list li::before{content:'▸';color:var(--red);margin-top:.1rem}
+.feature-list li strong{color:var(--text)}
+.chat-window{background:var(--surface);border:1px solid var(--border-bright);display:flex;flex-direction:column;height:560px}
+.chat-header{background:var(--surface2);border-bottom:1px solid var(--border);padding:1rem 1.25rem;display:flex;align-items:center;gap:.75rem}
+.chat-avatar{width:36px;height:36px;background:var(--red);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:.7rem;font-weight:700}
+.chat-header-info{flex:1}
+.chat-name{font-family:var(--font-mono);font-size:.8rem;font-weight:600;letter-spacing:.1em}
+.chat-status-dot{font-family:var(--font-mono);font-size:.65rem;color:var(--green);display:flex;align-items:center;gap:.4rem}
+.chat-status-dot::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--green);display:inline-block}
+.chat-enc{font-family:var(--font-mono);font-size:.6rem;color:var(--dim);border:1px solid var(--border);padding:.2rem .5rem}
+.chat-messages{flex:1;overflow-y:auto;padding:1.25rem;display:flex;flex-direction:column;gap:.75rem}
+.msg{max-width:80%;font-size:.82rem;line-height:1.6}
+.msg-bot{align-self:flex-start}
+.msg-user{align-self:flex-end}
+.msg-bubble{padding:.7rem 1rem;line-height:1.6}
+.msg-bot .msg-bubble{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-left:2px solid var(--red)}
+.msg-user .msg-bubble{background:var(--red);color:#fff;text-align:right}
+.msg-label{font-family:var(--font-mono);font-size:.6rem;letter-spacing:.1em;color:var(--dim);margin-bottom:.3rem}
+.msg-user .msg-label{text-align:right;color:var(--dim)}
+.chat-suggestions{padding:.75rem 1.25rem;display:flex;gap:.5rem;flex-wrap:wrap;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.sugg-btn{font-family:var(--font-mono);font-size:.62rem;letter-spacing:.08em;color:var(--muted);border:1px solid var(--border);padding:.35rem .7rem;cursor:pointer;background:none;transition:.2s;white-space:nowrap}
+.sugg-btn:hover{border-color:var(--red);color:var(--red)}
+.chat-input-row{padding:.75rem 1.25rem;display:flex;gap:.5rem;align-items:center}
+.chat-input{flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:var(--font-mono);font-size:.75rem;padding:.6rem .9rem;outline:none}
+.chat-input:focus{border-color:var(--red)}
+.chat-input::placeholder{color:var(--dim)}
+.chat-send{background:var(--red);color:#fff;border:none;width:36px;height:36px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0}
+.chat-send:hover{background:var(--red-dark)}
+
+/* ── EMERGENCY MODE ── */
+#emergency{background:var(--dark);border-top:1px solid var(--border)}
+.emg-inner{max-width:1300px;margin:0 auto;padding:6rem 3rem}
+.emg-alert-bar{background:var(--red);padding:1rem 2rem;display:flex;align-items:center;gap:1.5rem;margin-bottom:3rem;animation:alert-flash 2s ease-in-out infinite}
+@keyframes alert-flash{0%,100%{opacity:1}50%{opacity:.85}}
+.emg-alert-bar .alert-icon{font-size:1.5rem;animation:alert-flash 1s step-end infinite}
+.emg-alert-bar p{font-family:var(--font-mono);font-size:.8rem;letter-spacing:.1em;text-transform:uppercase}
+.emg-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--border)}
+.emg-card{background:var(--surface);padding:2rem}
+.emg-card-head{display:flex;align-items:center;gap:1rem;margin-bottom:1.25rem}
+.emg-card-icon{width:44px;height:44px;background:var(--red-dim);border:1px solid var(--red);display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0}
+.emg-card-title{font-family:var(--font-display);font-size:1.5rem;letter-spacing:.05em}
+.emg-card-body{font-size:.84rem;color:var(--muted);line-height:1.8}
+.emg-steps{margin-top:1rem;list-style:none}
+.emg-steps li{font-family:var(--font-mono);font-size:.75rem;color:var(--muted);padding:.4rem 0;border-bottom:1px solid var(--border);display:flex;gap:.75rem}
+.emg-steps li span.step-num{color:var(--red);min-width:24px}
+.emg-scenario{background:var(--surface);border:1px solid var(--border);margin-top:2rem;padding:1.5rem}
+.emg-scenario h3{font-family:var(--font-mono);font-size:.75rem;letter-spacing:.15em;color:var(--red);text-transform:uppercase;margin-bottom:1rem}
+.emg-scenario-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.scen-item{background:var(--surface2);padding:1rem;border-left:2px solid var(--red)}
+.scen-item h4{font-family:var(--font-mono);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--text);margin-bottom:.5rem}
+.scen-item p{font-size:.78rem;color:var(--muted);line-height:1.6}
+
+/* ── HOW IT WORKS ── */
+#how{background:var(--black)}
+.how-flow{display:grid;grid-template-columns:repeat(5,1fr);gap:0;position:relative;margin-bottom:3rem}
+.how-flow::after{content:'';position:absolute;top:44px;left:10%;right:10%;height:1px;background:linear-gradient(90deg,transparent,var(--red),var(--red),transparent)}
+.how-step{text-align:center;padding:0 1rem;position:relative;z-index:1}
+.how-step-num{width:88px;height:88px;background:var(--surface);border:1px solid var(--border-bright);display:flex;align-items:center;justify-content:center;margin:0 auto 1.25rem;font-family:var(--font-display);font-size:2rem;color:var(--red);position:relative}
+.how-step-num::before{content:'';position:absolute;inset:-4px;border:1px solid var(--red-dim)}
+.how-step h4{font-family:var(--font-mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;margin-bottom:.5rem}
+.how-step p{font-size:.78rem;color:var(--muted);line-height:1.6}
+.how-detail{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);margin-top:4rem}
+.how-detail-card{background:var(--surface);padding:1.75rem}
+.how-detail-card h3{font-family:var(--font-display);font-size:1.3rem;margin-bottom:.75rem;color:var(--text)}
+.how-detail-card p{font-size:.83rem;color:var(--muted);line-height:1.8}
+.how-detail-card .code-block{background:var(--black);border:1px solid var(--border);padding:.75rem;margin-top:.75rem;font-family:var(--font-mono);font-size:.68rem;color:var(--cyan);line-height:1.6}
+
+/* ── REMOTE OPERATIONS ── */
+#remote{background:var(--dark);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.remote-inner{max-width:1300px;margin:0 auto;padding:6rem 3rem}
+.remote-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:4rem;align-items:center;margin-top:3rem}
+.remote-map{background:var(--surface);border:1px solid var(--border-bright);padding:1.5rem;height:400px;position:relative;overflow:hidden}
+.remote-map-bg{position:absolute;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:30px 30px;opacity:.5}
+.r-node{position:absolute;width:10px;height:10px;background:var(--red);border-radius:50%;box-shadow:0 0 12px var(--red)}
+.r-node::after{content:'';position:absolute;inset:-6px;border:1px solid var(--red);border-radius:50%;opacity:.4;animation:ripple 2s ease-out infinite}
+@keyframes ripple{from{transform:scale(1);opacity:.4}to{transform:scale(2.5);opacity:0}}
+.r-label{position:absolute;font-family:var(--font-mono);font-size:.62rem;color:var(--muted);letter-spacing:.1em}
+.remote-features{display:flex;flex-direction:column;gap:1.25rem}
+.r-feat{display:flex;gap:1rem;padding:1.25rem;background:var(--surface);border:1px solid var(--border);transition:.2s}
+.r-feat:hover{border-color:var(--red)}
+.r-feat-icon{width:42px;height:42px;background:var(--red-dim);border:1px solid var(--red);display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0}
+.r-feat-text h4{font-family:var(--font-mono);font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;margin-bottom:.4rem}
+.r-feat-text p{font-size:.8rem;color:var(--muted);line-height:1.6}
+
+/* ── SPECS TABLE ── */
+#specs{background:var(--black)}
+.specs-table{width:100%;border-collapse:collapse;margin-top:2rem}
+.specs-table th{font-family:var(--font-mono);font-size:.65rem;letter-spacing:.18em;text-transform:uppercase;color:var(--red);padding:.85rem 1.25rem;text-align:left;background:var(--surface);border:1px solid var(--border)}
+.specs-table td{padding:.85rem 1.25rem;font-size:.83rem;border:1px solid var(--border);color:var(--muted);background:var(--dark);vertical-align:top}
+.specs-table td:first-child{color:var(--text);font-family:var(--font-mono);font-size:.75rem;letter-spacing:.08em}
+.specs-table tr:hover td{background:var(--surface)}
+.badge{display:inline-block;font-family:var(--font-mono);font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;padding:.2rem .6rem;margin:.1rem}
+.badge.green{background:rgba(0,255,106,.08);color:var(--green);border:1px solid rgba(0,255,106,.2)}
+.badge.amber{background:rgba(255,170,0,.08);color:var(--amber);border:1px solid rgba(255,170,0,.2)}
+.badge.red{background:rgba(232,25,44,.08);color:var(--red);border:1px solid rgba(232,25,44,.2)}
+
+/* ── USE CASES ── */
+#usecases{background:var(--dark);border-top:1px solid var(--border)}
+.uc-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--border);margin-top:3rem}
+.uc-card{background:var(--surface);padding:2.5rem;position:relative;overflow:hidden}
+.uc-card::after{content:'';position:absolute;bottom:0;right:0;width:100px;height:100px;border-top:1px solid var(--border);border-left:1px solid var(--border);opacity:.3}
+.uc-card-num{font-family:var(--font-display);font-size:4rem;color:var(--red-dim);position:absolute;top:1rem;right:1.5rem;line-height:1}
+.uc-card h3{font-family:var(--font-display);font-size:1.6rem;letter-spacing:.05em;margin-bottom:.75rem;position:relative}
+.uc-card .uc-scene{font-family:var(--font-mono);font-size:.68rem;letter-spacing:.12em;color:var(--red);text-transform:uppercase;margin-bottom:1.25rem}
+.uc-card p{font-size:.84rem;color:var(--muted);line-height:1.8;position:relative}
+.uc-card .uc-outcome{background:var(--black);border-left:2px solid var(--red);padding:.75rem 1rem;margin-top:1rem;font-family:var(--font-mono);font-size:.72rem;color:var(--green);line-height:1.6}
+
+/* ── LANGUAGES / MULTILINGUAL ── */
+#multilingual{background:var(--black)}
+.lang-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:1px;background:var(--border);margin-top:2rem}
+.lang-card{background:var(--surface);padding:1.25rem;text-align:center;cursor:default;transition:.2s}
+.lang-card:hover{background:var(--surface2);transform:translateY(-2px)}
+.lang-flag{font-size:1.5rem;display:block;margin-bottom:.5rem}
+.lang-name{font-family:var(--font-mono);font-size:.65rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.lang-status{font-family:var(--font-mono);font-size:.58rem;color:var(--green);margin-top:.25rem}
+
+/* ── SECURITY ── */
+#security{background:var(--dark);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.sec-inner{max-width:1300px;margin:0 auto;padding:6rem 3rem}
+.sec-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);margin-top:3rem}
+.sec-card{background:var(--surface);padding:2rem}
+.sec-icon{font-size:2rem;margin-bottom:1rem}
+.sec-card h3{font-family:var(--font-display);font-size:1.4rem;margin-bottom:.75rem}
+.sec-card p{font-size:.83rem;color:var(--muted);line-height:1.8}
+.sec-detail{display:flex;flex-direction:column;gap:.4rem;margin-top:.75rem}
+.sec-detail span{font-family:var(--font-mono);font-size:.68rem;color:var(--dim);display:flex;align-items:center;gap:.5rem}
+.sec-detail span::before{content:'✓';color:var(--green);font-size:.8rem}
+
+/* ── DEPLOYMENT ── */
+#deployment{background:var(--black)}
+.dep-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);margin-top:2rem}
+.dep-card{background:var(--surface);padding:2rem}
+.dep-card-head{display:flex;justify-content:space-between;align-items:start;margin-bottom:1.25rem}
+.dep-card h3{font-family:var(--font-display);font-size:1.5rem}
+.dep-badge{font-family:var(--font-mono);font-size:.6rem;padding:.25rem .6rem;border:1px solid}
+.dep-badge.active{color:var(--green);border-color:rgba(0,255,106,.3);background:rgba(0,255,106,.05)}
+.dep-badge.field{color:var(--amber);border-color:rgba(255,170,0,.3);background:rgba(255,170,0,.05)}
+.dep-badge.classified{color:var(--red);border-color:rgba(232,25,44,.3);background:rgba(232,25,44,.05)}
+.dep-card p{font-size:.82rem;color:var(--muted);line-height:1.8;margin-bottom:1rem}
+.dep-list{list-style:none}
+.dep-list li{font-family:var(--font-mono);font-size:.7rem;color:var(--dim);padding:.3rem 0;border-bottom:1px solid var(--border);display:flex;gap:.75rem}
+.dep-list li::before{content:'→';color:var(--red)}
+
+/* ── COMPARISON TABLE ── */
+#comparison{background:var(--dark);border-top:1px solid var(--border)}
+.comp-inner{max-width:1300px;margin:0 auto;padding:6rem 3rem}
+.comp-table{width:100%;border-collapse:collapse;margin-top:2rem}
+.comp-table th{font-family:var(--font-mono);font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;padding:1rem 1.5rem;background:var(--surface2);border:1px solid var(--border)}
+.comp-table th.highlight{background:var(--red-dim);border-color:var(--red);color:var(--red)}
+.comp-table td{padding:.9rem 1.5rem;font-size:.82rem;border:1px solid var(--border);background:var(--surface);color:var(--muted);text-align:center}
+.comp-table td:first-child{text-align:left;color:var(--text);font-size:.8rem}
+.comp-table td.highlight{background:var(--surface2);border-color:var(--red)}
+.comp-table .yes{color:var(--green)}
+.comp-table .no{color:var(--red)}
+.comp-table .partial{color:var(--amber)}
+
+/* ── TESTIMONIALS / FIELD REPORTS ── */
+#fieldreports{background:var(--black)}
+.report-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);margin-top:3rem}
+.report-card{background:var(--surface);padding:2rem}
+.report-header{display:flex;align-items:center;gap:.75rem;margin-bottom:1.25rem}
+.report-avatar{width:42px;height:42px;background:var(--red-dim);border:1px solid var(--red);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:.75rem;font-weight:700}
+.report-meta h4{font-family:var(--font-mono);font-size:.75rem;letter-spacing:.08em}
+.report-meta p{font-size:.7rem;color:var(--dim)}
+.report-class{font-family:var(--font-mono);font-size:.6rem;letter-spacing:.12em;color:var(--amber);text-transform:uppercase;margin-bottom:.75rem}
+.report-text{font-size:.83rem;color:var(--muted);line-height:1.8;font-style:italic}
+.report-text::before{content:'"';font-family:Georgia,serif;font-size:2rem;color:var(--red-dim);line-height:0;vertical-align:-.4em;margin-right:.2rem}
+
+/* ── FAQ ── */
+#faq{background:var(--dark);border-top:1px solid var(--border)}
+.faq-inner{max-width:1300px;margin:0 auto;padding:6rem 3rem}
+.faq-list{margin-top:2rem;display:flex;flex-direction:column;gap:1px;background:var(--border)}
+.faq-item{background:var(--surface)}
+.faq-q{font-family:var(--font-mono);font-size:.82rem;letter-spacing:.06em;padding:1.25rem 1.5rem;cursor:pointer;display:flex;justify-content:space-between;align-items:center;transition:.2s}
+.faq-q:hover{color:var(--red)}
+.faq-q::after{content:'+';font-size:1.2rem;color:var(--red);transition:.3s}
+.faq-item.open .faq-q::after{transform:rotate(45deg)}
+.faq-a{font-size:.83rem;color:var(--muted);line-height:1.85;max-height:0;overflow:hidden;transition:.4s;padding:0 1.5rem}
+.faq-item.open .faq-a{max-height:400px;padding:0 1.5rem 1.25rem}
+
+/* ── ARCHITECTURE DIAGRAM ── */
+#architecture{background:var(--black)}
+.arch-diagram{background:var(--surface);border:1px solid var(--border-bright);padding:2.5rem;margin-top:2rem;position:relative;overflow:hidden}
+.arch-row{display:flex;gap:1rem;margin-bottom:1rem;align-items:center;justify-content:center;flex-wrap:wrap}
+.arch-box{background:var(--surface2);border:1px solid var(--border-bright);padding:.75rem 1.25rem;font-family:var(--font-mono);font-size:.68rem;letter-spacing:.08em;text-align:center;min-width:120px;position:relative}
+.arch-box.red-border{border-color:var(--red);background:var(--red-dim)}
+.arch-box.green-border{border-color:var(--green);color:var(--green)}
+.arch-box.amber-border{border-color:var(--amber);color:var(--amber)}
+.arch-arrow{color:var(--red);font-size:1.2rem;flex-shrink:0}
+.arch-label{font-family:var(--font-mono);font-size:.6rem;letter-spacing:.15em;text-transform:uppercase;color:var(--dim);text-align:center;margin-bottom:.75rem}
+.arch-sep{height:1px;background:var(--border);margin:1rem 0}
+
+/* ── CTA BANNER ── */
+#cta{background:var(--red);padding:5rem 3rem;text-align:center;position:relative;overflow:hidden}
+#cta::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);background-size:40px 40px}
+#cta h2{font-family:var(--font-display);font-size:clamp(2.5rem,5vw,5rem);letter-spacing:.05em;position:relative;margin-bottom:1rem}
+#cta p{font-size:1rem;opacity:.8;max-width:600px;margin:0 auto 2.5rem;position:relative;line-height:1.8}
+.cta-btns{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;position:relative}
+.btn-white{background:#fff;color:var(--red);font-family:var(--font-mono);font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;padding:.9rem 2rem;border:none;cursor:pointer;transition:.2s;display:inline-block}
+.btn-white:hover{background:#f0f0f0}
+.btn-outline-white{background:transparent;color:#fff;font-family:var(--font-mono);font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;padding:.9rem 2rem;border:1px solid rgba(255,255,255,.4);cursor:pointer;transition:.2s;display:inline-block}
+.btn-outline-white:hover{background:rgba(255,255,255,.1)}
+
+/* ── FOOTER ── */
+footer{background:var(--dark);border-top:1px solid var(--border);padding:4rem 3rem 2rem}
+.footer-grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:3rem;max-width:1300px;margin:0 auto;padding-bottom:3rem;border-bottom:1px solid var(--border)}
+.footer-brand .nav-logo{font-size:1.8rem;display:inline-block;margin-bottom:1rem}
+.footer-brand p{font-size:.8rem;color:var(--dim);line-height:1.8;max-width:300px}
+.footer-brand .classification{font-family:var(--font-mono);font-size:.6rem;letter-spacing:.2em;color:var(--amber);border:1px solid rgba(255,170,0,.2);padding:.3rem .8rem;display:inline-block;margin-top:1rem}
+.footer-col h4{font-family:var(--font-mono);font-size:.65rem;letter-spacing:.2em;text-transform:uppercase;color:var(--red);margin-bottom:1.25rem}
+.footer-col ul{list-style:none;display:flex;flex-direction:column;gap:.6rem}
+.footer-col ul li a{font-size:.78rem;color:var(--dim);transition:.2s}
+.footer-col ul li a:hover{color:var(--red)}
+.footer-bottom{max-width:1300px;margin:0 auto;padding-top:2rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem}
+.footer-bottom p{font-family:var(--font-mono);font-size:.6rem;color:var(--dim);letter-spacing:.1em}
+
+/* ── EMERGENCY MODAL ── */
+#emg-modal{position:fixed;inset:0;z-index:9998;display:none;background:rgba(0,0,0,.92);backdrop-filter:blur(4px)}
+#emg-modal.active{display:flex;align-items:center;justify-content:center}
+.emg-modal-box{background:var(--surface);border:2px solid var(--red);max-width:560px;width:90%;padding:0;animation:emg-in .3s ease}
+@keyframes emg-in{from{transform:scale(.95);opacity:0}to{transform:scale(1);opacity:1}}
+.emg-modal-header{background:var(--red);padding:1.25rem 1.5rem;display:flex;align-items:center;justify-content:space-between}
+.emg-modal-header h3{font-family:var(--font-display);font-size:1.8rem;letter-spacing:.05em}
+.emg-modal-header button{background:none;border:none;color:#fff;font-size:1.5rem;cursor:pointer}
+.emg-modal-body{padding:2rem}
+.emg-modal-body p{font-size:.85rem;color:var(--muted);line-height:1.8;margin-bottom:1.5rem}
+.emg-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem}
+.emg-action-btn{background:var(--surface2);border:1px solid var(--border-bright);padding:1.25rem;cursor:pointer;transition:.2s;text-align:left}
+.emg-action-btn:hover{border-color:var(--red);background:var(--red-dim)}
+.emg-action-btn .icon{font-size:1.5rem;margin-bottom:.5rem;display:block}
+.emg-action-btn h4{font-family:var(--font-mono);font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;margin-bottom:.25rem}
+.emg-action-btn p{font-size:.72rem;color:var(--dim);line-height:1.5;margin:0}
+.emg-modal-footer{border-top:1px solid var(--border);padding:1rem 2rem;display:flex;justify-content:space-between;align-items:center}
+.emg-modal-footer p{font-family:var(--font-mono);font-size:.65rem;color:var(--green);display:flex;align-items:center;gap:.4rem}
+.emg-modal-footer p::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--green);display:inline-block}
+
+/* RESPONSIVE QUICK FIXES */
+@media(max-width:900px){
+  .hero-inner,.demo-inner,.remote-grid{grid-template-columns:1fr}
+  #capabilities .cap-grid,.emg-grid,.how-detail,.sec-grid,.dep-grid,.uc-grid,.report-grid,.lang-grid{grid-template-columns:1fr 1fr}
+  .how-flow{grid-template-columns:1fr 1fr;gap:2rem}
+  .how-flow::after{display:none}
+  .footer-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:600px){
+  nav{padding:0 1.25rem}
+  section,#emergency .emg-inner,.remote-inner,.sec-inner,.comp-inner,.faq-inner{padding:4rem 1.25rem}
+  #capabilities .cap-grid,.emg-grid,.how-detail,.sec-grid,.dep-grid,.uc-grid,.report-grid,.lang-grid,.emg-scenario-grid,.comp-table,.footer-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- EMERGENCY MODAL -->
+<div id="emg-modal">
+  <div class="emg-modal-box">
+    <div class="emg-modal-header">
+      <h3>⚠ EMERGENCY PROTOCOL</h3>
+      <button onclick="closeEmg()">✕</button>
+    </div>
+    <div class="emg-modal-body">
+      <p>TACAI Emergency Mode activated. Select the type of emergency to connect to the appropriate AI-guided response protocol immediately. All communications are end-to-end encrypted and location-independent.</p>
+      <div class="emg-actions">
+        <button class="emg-action-btn" onclick="activateScenario('Medical')">
+          <span class="icon">🩺</span>
+          <h4>Medical Emergency</h4>
+          <p>Trauma, illness, injury triage & field first aid guidance</p>
+        </button>
+        <button class="emg-action-btn" onclick="activateScenario('Tactical')">
+          <span class="icon">🎯</span>
+          <h4>Tactical Threat</h4>
+          <p>Hostile contact, IED, ambush response protocols</p>
+        </button>
+        <button class="emg-action-btn" onclick="activateScenario('Evac')">
+          <span class="icon">🚁</span>
+          <h4>CASEVAC Request</h4>
+          <p>9-Line MEDEVAC initiation & LZ coordination</p>
+        </button>
+        <button class="emg-action-btn" onclick="activateScenario('Navigation')">
+          <span class="icon">🧭</span>
+          <h4>Navigation Lost</h4>
+          <p>Dead-reckoning, terrain analysis, E&amp;E guidance</p>
+        </button>
+      </div>
+    </div>
+    <div class="emg-modal-footer">
+      <p>SECURE CHANNEL ACTIVE — AES-256 ENCRYPTED</p>
+      <button class="btn-outline" onclick="closeEmg()" style="padding:.4rem 1rem;font-size:.65rem;font-family:var(--font-mono);letter-spacing:.1em">CANCEL</button>
+    </div>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">TAC<span>AI</span></div>
+  <div class="nav-links">
+    <a href="#capabilities">Capabilities</a>
+    <a href="#demo">Demo</a>
+    <a href="#emergency">Emergency</a>
+    <a href="#remote">Remote Ops</a>
+    <a href="#how">How It Works</a>
+    <a href="#usecases">Use Cases</a>
+    <a href="#security">Security</a>
+    <a href="#faq">FAQ</a>
+  </div>
+  <div style="display:flex;align-items:center;gap:1rem">
+    <div class="nav-status">SYSTEM ONLINE</div>
+    <button class="nav-emergency-btn" onclick="openEmg()">⚠ EMERGENCY</button>
+  </div>
+</nav>
+
+<!-- TICKER -->
+<div class="ticker-wrap" style="margin-top:64px">
+  <div class="ticker-inner">
+    <span class="ticker-item">⬛ TACAI v4.2 — ACTIVE DEPLOYMENT</span>
+    <span class="ticker-item">🔴 EMERGENCY PROTOCOLS LOADED</span>
+    <span class="ticker-item">🌐 OFFLINE MODE: CAPABLE</span>
+    <span class="ticker-item">🔐 END-TO-END ENCRYPTED</span>
+    <span class="ticker-item">🌍 14 LANGUAGES SUPPORTED</span>
+    <span class="ticker-item">📡 SATELLITE SYNC: ENABLED</span>
+    <span class="ticker-item">🩺 MEDICAL TRIAGE: ONLINE</span>
+    <span class="ticker-item">⬛ TACAI v4.2 — ACTIVE DEPLOYMENT</span>
+    <span class="ticker-item">🔴 EMERGENCY PROTOCOLS LOADED</span>
+    <span class="ticker-item">🌐 OFFLINE MODE: CAPABLE</span>
+    <span class="ticker-item">🔐 END-TO-END ENCRYPTED</span>
+    <span class="ticker-item">🌍 14 LANGUAGES SUPPORTED</span>
+    <span class="ticker-item">📡 SATELLITE SYNC: ENABLED</span>
+    <span class="ticker-item">🩺 MEDICAL TRIAGE: ONLINE</span>
+  </div>
+</div>
+
+<!-- HERO -->
+<section id="hero" style="padding:0">
+  <div class="hero-grid-bg"></div>
+  <div class="hero-scan"></div>
+  <div class="hero-inner">
+    <div>
+      <div class="hero-tag">CLASSIFIED — MILITARY GRADE AI</div>
+      <h1 class="hero-title">
+        TACTICAL
+        <span class="accent">AI COMBAT</span>
+        ASSISTANT
+      </h1>
+      <p class="hero-subtitle">TACAI is the next-generation AI-powered assistant built exclusively for military personnel. From answering mission-critical questions to dispatching emergency protocols in zero-connectivity environments — it operates where no other system can.</p>
+      <div class="hero-cta-row">
+        <a href="#demo" class="btn-primary">LIVE DEMO</a>
+        <a href="#capabilities" class="btn-outline">VIEW CAPABILITIES</a>
+        <button class="btn-primary" onclick="openEmg()" style="background:transparent;border:1px solid var(--red);color:var(--red)">⚠ EMERGENCY MODE</button>
+      </div>
+      <div class="hero-stat-row">
+        <div class="hero-stat"><div class="hero-stat-val">0.3s</div><div class="hero-stat-lbl">Response Time</div></div>
+        <div class="hero-stat"><div class="hero-stat-val">14</div><div class="hero-stat-lbl">Languages</div></div>
+        <div class="hero-stat"><div class="hero-stat-val">100%</div><div class="hero-stat-lbl">Offline Capable</div></div>
+      </div>
+    </div>
+    <div>
+      <div class="hero-terminal">
+        <div class="terminal-bar">
+          <div class="t-dot red"></div><div class="t-dot yellow"></div><div class="t-dot green"></div>
+          <span>TACAI — SECURE TERMINAL v4.2</span>
+        </div>
+        <div class="t-line"><span class="cmd">SYSTEM </span><span class="val">→ TACAI initialized. All modules ONLINE.</span></div>
+        <div class="t-line"><span class="cmd">LOCATION </span><span class="warn">→ Remote Zone Delta-7 | GPS: DEGRADED</span></div>
+        <div class="t-line"><span class="cmd">COMMS </span><span class="warn">→ Satellite uplink: LOW BANDWIDTH</span></div>
+        <div class="t-line"><span class="cmd">MODE </span><span class="val">→ OFFLINE FALLBACK ACTIVE</span></div>
+        <div class="t-line" style="margin-top:.75rem"><span class="cmd">SOLDIER </span>→ Enemy spotted 400m NE. Extraction route?</div>
+        <div class="t-line"><span class="val">TACAI  </span>→ Analyzing terrain... Route Alpha recommended: move south via ridge. ETA 18 min. Cover available at waypoints B3, B7.</div>
+        <div class="t-line"><span class="cmd">SOLDIER </span>→ Casualty down. Gunshot wound to the leg.</div>
+        <div class="t-line"><span class="danger">⚠ TACAI  </span>→ TRAUMA PROTOCOL ENGAGED. Apply tourniquet 5cm above wound. Pack with gauze. Estimated blood loss: moderate. CASEVAC priority: URGENT.</div>
+        <div class="t-line"><span class="cmd">SOLDIER </span>→ Weather check for LZ Alpha.</div>
+        <div class="t-line"><span class="val">TACAI  </span>→ LZ Alpha: Wind 12kts NW. Vis 4km. Rain likely T+2hrs. Recommend immediate extraction. <span class="t-cursor"></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider-red"></div>
+
+<!-- CAPABILITIES -->
+<section id="capabilities" style="max-width:100%;padding:6rem 3rem;background:var(--black)">
+  <div style="max-width:1300px;margin:0 auto">
+    <div class="section-eyebrow">Core Systems</div>
+    <h2 class="section-title">MISSION-GRADE CAPABILITIES</h2>
+    <p class="section-desc">Every TACAI module is engineered for extreme conditions — designed to perform when communication infrastructure fails, resources are scarce, and every second counts.</p>
+    <div class="cap-grid">
+      <div class="cap-card">
+        <div class="cap-num">01</div>
+        <div class="cap-title">INTELLIGENT Q&A ENGINE</div>
+        <div class="cap-body">Soldiers can ask TACAI anything — mission parameters, rules of engagement, field medicine protocols, equipment operation manuals, and more. The system understands military jargon, acronyms, and context-specific terminology across all branches.</div>
+        <div class="cap-tag">NLP-POWERED</div>
+      </div>
+      <div class="cap-card">
+        <div class="cap-num">02</div>
+        <div class="cap-title">EMERGENCY RESPONSE PROTOCOLS</div>
+        <div class="cap-body">One-touch emergency activation dispatches pre-loaded response trees for medical triage, hostile contact, CBRN exposure, and CASEVAC coordination — all functional with zero internet connectivity.</div>
+        <div class="cap-tag">ZERO-LATENCY</div>
+      </div>
+      <div class="cap-card">
+        <div class="cap-num">03</div>
+        <div class="cap-title">OFFLINE-FIRST ARCHITECTURE</div>
+        <div class="cap-body">The entire TACAI knowledge base is compressed and stored on-device. No cloud dependency. No signal required. Full capability in GPS-denied, radio-silent, and EMP-affected environments.</div>
+        <div class="cap-tag">FULLY OFFLINE</div>
+      </div>
+      <div class="cap-card">
+        <div class="cap-num">04</div>
+        <div class="cap-title">MEDICAL TRIAGE AI</div>
+        <div class="cap-body">Guided by TCCC (Tactical Combat Casualty Care) protocols, TACAI walks soldiers through life-saving procedures step-by-step — tourniquet application, airway management, hypothermia prevention, and more.</div>
+        <div class="cap-tag">TCCC CERTIFIED</div>
+      </div>
+      <div class="cap-card">
+        <div class="cap-num">05</div>
+        <div class="cap-title">TACTICAL NAVIGATION ASSIST</div>
+        <div class="cap-body">Dead-reckoning calculations, terrain analysis, route optimization, and E&E (Escape & Evasion) corridor planning — all derived from pre-loaded topographic data and real-time sensor inputs.</div>
+        <div class="cap-tag">GPS-INDEPENDENT</div>
+      </div>
+      <div class="cap-card">
+        <div class="cap-num">06</div>
+        <div class="cap-title">MULTILINGUAL COMMUNICATION</div>
+        <div class="cap-body">Operate in 14 languages with real-time translation and cultural context guidance. Communicate with local populations, interpret intercepted communications, and navigate foreign terrain documentation.</div>
+        <div class="cap-tag">14 LANGUAGES</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- CHATBOT DEMO -->
+<div id="demo">
+  <div class="demo-inner">
+    <div class="demo-info">
+      <div class="section-eyebrow">Live Demo</div>
+      <h2 class="section-title">ASK TACAI ANYTHING</h2>
+      <p class="section-desc">Experience the intelligence of TACAI's conversational AI system. Ask mission-critical questions, trigger emergency protocols, or request real-time tactical analysis.</p>
+      <ul class="feature-list">
+        <li><strong>Context-Aware Responses</strong> — TACAI understands the difference between a peacetime query and a combat situation, adjusting its response depth, priority level, and format accordingly.</li>
+        <li><strong>Chain-of-Thought Reasoning</strong> — For complex tactical scenarios, TACAI shows its reasoning process so soldiers can verify and trust the output.</li>
+        <li><strong>Multimedia Output</strong> — Responses can include diagrams, step-by-step instructions, checklists, and visual aids — all rendered without internet.</li>
+        <li><strong>Persistent Memory</strong> — Within a session, TACAI remembers the unit's situation, casualties, resources, and objectives — no need to re-brief every query.</li>
+        <li><strong>Priority Flagging</strong> — TACAI automatically escalates urgent queries, marking responses with threat level indicators and time-critical warnings.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="chat-window">
+        <div class="chat-header">
+          <div class="chat-avatar">AI</div>
+          <div class="chat-header-info">
+            <div class="chat-name">TACAI — TACTICAL ASSISTANT</div>
+            <div class="chat-status-dot">SECURE CHANNEL ACTIVE</div>
+          </div>
+          <div class="chat-enc">AES-256</div>
+        </div>
+        <div class="chat-messages" id="chatMessages">
+          <div class="msg msg-bot">
+            <div class="msg-label">TACAI — 00:01</div>
+            <div class="msg-bubble">TACAI online. All modules operational. How can I assist, soldier?</div>
+          </div>
+        </div>
+        <div class="chat-suggestions">
+          <button class="sugg-btn" onclick="sendSuggestion('How do I treat a gunshot wound in the field?')">🩺 Wound Treatment</button>
+          <button class="sugg-btn" onclick="sendSuggestion('Request CASEVAC 9-line for injured soldier')">🚁 9-Line CASEVAC</button>
+          <button class="sugg-btn" onclick="sendSuggestion('Enemy spotted 300m east. What are my options?')">🎯 Tactical Options</button>
+          <button class="sugg-btn" onclick="sendSuggestion('I am lost. How do I navigate without GPS?')">🧭 Navigate Lost</button>
+        </div>
+        <div class="chat-input-row">
+          <input class="chat-input" id="chatInput" placeholder="TYPE YOUR QUERY..." onkeydown="if(event.key==='Enter')sendMsg()">
+          <button class="chat-send" onclick="sendMsg()">➤</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- EMERGENCY MODE -->
+<div id="emergency">
+  <div class="emg-inner">
+    <div class="section-eyebrow">Emergency Systems</div>
+    <h2 class="section-title">EMERGENCY RESPONSE MODE</h2>
+    <p class="section-desc">TACAI's Emergency Mode is a dedicated, always-on subsystem that activates instantly when a soldier initiates a distress event. It bypasses all standard query workflows and switches to an optimized, life-critical response pipeline.</p>
+    <div class="emg-alert-bar">
+      <span class="alert-icon">⚠</span>
+      <p>EMERGENCY MODE DEMONSTRATION — In live deployment, this activates with a single button press, voice command, or automatic distress-sensor trigger</p>
+    </div>
+    <div class="emg-grid">
+      <div class="emg-card">
+        <div class="emg-card-head">
+          <div class="emg-card-icon">🩺</div>
+          <div class="emg-card-title">MEDICAL TRIAGE PROTOCOL</div>
+        </div>
+        <div class="emg-card-body">TACAI immediately initiates MARCH protocol (Massive Hemorrhage, Airway, Respiration, Circulation, Hypothermia) and guides the soldier step-by-step through life-saving intervention.</div>
+        <ul class="emg-steps">
+          <li><span class="step-num">01</span> Check for massive hemorrhage — apply tourniquet if limb bleed</li>
+          <li><span class="step-num">02</span> Secure airway — jaw thrust, nasopharyngeal airway if needed</li>
+          <li><span class="step-num">03</span> Assess breathing — seal open chest wounds with chest seal</li>
+          <li><span class="step-num">04</span> Check circulation — IV/IO access, blood pressure estimation</li>
+          <li><span class="step-num">05</span> Prevent hypothermia — insulate, conserve body heat</li>
+          <li><span class="step-num">06</span> Initiate CASEVAC request via 9-Line format</li>
+        </ul>
+      </div>
+      <div class="emg-card">
+        <div class="emg-card-head">
+          <div class="emg-card-icon">🚨</div>
+          <div class="emg-card-title">HOSTILE CONTACT RESPONSE</div>
+        </div>
+        <div class="emg-card-body">When hostile contact is reported, TACAI instantly provides situational awareness support — cover identification, fire discipline guidance, flanking analysis, and communication escalation.</div>
+        <ul class="emg-steps">
+          <li><span class="step-num">01</span> Return fire and take cover — identify available defilade</li>
+          <li><span class="step-num">02</span> Report contact — size, activity, location, time, equipment</li>
+          <li><span class="step-num">03</span> Establish sectors of fire — 360° security posture</li>
+          <li><span class="step-num">04</span> Call for CAS/fire support if available — grid reference ready</li>
+          <li><span class="step-num">05</span> Account for all personnel — assess casualties immediately</li>
+          <li><span class="step-num">06</span> Plan break-contact or assault — TACAI calculates options</li>
+        </ul>
+      </div>
+    </div>
+    <div class="emg-scenario">
+      <h3>EMERGENCY SCENARIO TYPES — TACAI RESPONSE COVERAGE</h3>
+      <div class="emg-scenario-grid">
+        <div class="scen-item">
+          <h4>CBRN Exposure</h4>
+          <p>Chemical, Biological, Radiological, Nuclear event response — decontamination, protective measures, evacuation corridors.</p>
+        </div>
+        <div class="scen-item">
+          <h4>IED / Blast Injury</h4>
+          <p>Blast trauma triage, traumatic brain injury assessment, amputation management, and CASEVAC priority rating.</p>
+        </div>
+        <div class="scen-item">
+          <h4>Aircraft Crash / CSAR</h4>
+          <p>Combat Search and Rescue coordination, survivor triage, LZ selection, evasion planning for downed aircrew.</p>
+        </div>
+        <div class="scen-item">
+          <h4>Isolation / Missing in Action</h4>
+          <p>SERE (Survival, Evasion, Resistance, Escape) protocols, water/food sourcing, shelter construction, signal plans.</p>
+        </div>
+        <div class="scen-item">
+          <h4>Mass Casualty Event</h4>
+          <p>Triage sorting (T1–T4), resource allocation across multiple casualties, priority treatment sequencing.</p>
+        </div>
+        <div class="scen-item">
+          <h4>Structural Collapse / Entrapment</h4>
+          <p>Rescue prioritization, void space identification, victim extraction guidance without specialist equipment.</p>
+        </div>
+      </div>
+    </div>
+    <div style="text-align:center;margin-top:2.5rem">
+      <button class="btn-primary" onclick="openEmg()" style="font-size:.8rem;padding:1rem 2.5rem">⚠ ACTIVATE EMERGENCY MODE DEMO</button>
+    </div>
+  </div>
+</div>
+
+<!-- HOW IT WORKS -->
+<section id="how">
+  <div class="section-eyebrow">System Architecture</div>
+  <h2 class="section-title">HOW TACAI WORKS</h2>
+  <p class="section-desc">A five-layer intelligence pipeline engineered for military-grade reliability, speed, and security — from user input to actionable response in under 300 milliseconds.</p>
+  <div class="how-flow">
+    <div class="how-step">
+      <div class="how-step-num">01</div>
+      <h4>SOLDIER INPUT</h4>
+      <p>Voice, text, or distress button activation. Supports gloved-hand operation and voice in high-noise environments.</p>
+    </div>
+    <div class="how-step">
+      <div class="how-step-num">02</div>
+      <h4>INTENT CLASSIFICATION</h4>
+      <p>NLP engine classifies query type: medical, tactical, navigation, intelligence, logistics, or emergency.</p>
+    </div>
+    <div class="how-step">
+      <div class="how-step-num">03</div>
+      <h4>KNOWLEDGE RETRIEVAL</h4>
+      <p>On-device vector search retrieves relevant doctrine, protocols, and contextual data — zero cloud dependency.</p>
+    </div>
+    <div class="how-step">
+      <div class="how-step-num">04</div>
+      <h4>AI REASONING ENGINE</h4>
+      <p>Compressed LLM synthesizes retrieved knowledge with live sensor data and session context for precision response.</p>
+    </div>
+    <div class="how-step">
+      <div class="how-step-num">05</div>
+      <h4>SECURED OUTPUT</h4>
+      <p>Response delivered — text, voice, or checklist format. Priority-flagged and encrypted before display.</p>
+    </div>
+  </div>
+  <div class="how-detail">
+    <div class="how-detail-card">
+      <h3>On-Device AI Model</h3>
+      <p>TACAI uses a military-quantized large language model compressed to run on ruggedized hardware with as little as 4GB RAM. The model is trained on declassified military doctrine, TCCC protocols, survival manuals, and ROE frameworks.</p>
+      <div class="code-block">MODEL: TACAI-7B-QUANT4<br>PARAMS: 7.1B → 3.8GB on-disk<br>LATENCY: ~280ms avg<br>TEMPERATURE: 0.2 (factual mode)<br>CONTEXT: 8,192 tokens</div>
+    </div>
+    <div class="how-detail-card">
+      <h3>Knowledge Base</h3>
+      <p>A curated, continuously updated vector database of military knowledge — stored entirely on device and updated via secure sync when connectivity is available. Covers 140+ doctrine manuals and field guides.</p>
+      <div class="code-block">FM 4-25.11 — FIRST AID<br>FM 3-21.8 — INFANTRY RIFLE PLT<br>ATP 4-02.3 — MEDEVAC<br>SERE CODE OF CONDUCT<br>STANAG 2931 — 9-LINE CASEVAC<br>+ 135 more documents</div>
+    </div>
+    <div class="how-detail-card">
+      <h3>Secure Sync Protocol</h3>
+      <p>When connectivity is restored — via satellite, radio data link, or WiFi — TACAI automatically syncs mission updates, new intelligence reports, and model patches through a zero-trust encrypted channel. No manual action required.</p>
+      <div class="code-block">ENCRYPTION: AES-256-GCM<br>KEY EXCHANGE: ECDH P-384<br>SYNC INTERVAL: ON-CONNECT<br>DELTA UPDATES: YES<br>BANDWIDTH REQ: ~12KB/s min</div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- REMOTE OPERATIONS -->
+<div id="remote">
+  <div class="remote-inner">
+    <div class="section-eyebrow">Remote Area Operations</div>
+    <h2 class="section-title">BUILT FOR WHERE NO SIGNAL REACHES</h2>
+    <p class="section-desc">TACAI was designed from the ground up for the most challenging operational environments on Earth — jungle, mountain, desert, arctic, maritime, and urban denied zones.</p>
+    <div class="remote-grid">
+      <div>
+        <div class="remote-map">
+          <div class="remote-map-bg"></div>
+          <!-- Simulated nodes -->
+          <div class="r-node" style="top:25%;left:30%"></div>
+          <div class="r-label" style="top:22%;left:33%">UNIT ALPHA</div>
+          <div class="r-node" style="top:55%;left:60%" style="animation-delay:1s"></div>
+          <div class="r-label" style="top:52%;left:63%">UNIT BRAVO</div>
+          <div class="r-node" style="top:70%;left:20%"></div>
+          <div class="r-label" style="top:67%;left:23%">FIREBASE</div>
+          <div class="r-node" style="top:35%;left:75%"></div>
+          <div class="r-label" style="top:32%;left:78%">CASEVAC LZ</div>
+          <!-- Connection lines (SVG) -->
+          <svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="30%" y1="25%" x2="60%" y2="55%" stroke="#E8192C" stroke-width="1" stroke-dasharray="6,4" opacity=".5"/>
+            <line x1="20%" y1="70%" x2="30%" y2="25%" stroke="#E8192C" stroke-width="1" stroke-dasharray="6,4" opacity=".5"/>
+            <line x1="60%" y1="55%" x2="75%" y2="35%" stroke="#E8192C" stroke-width="1" stroke-dasharray="6,4" opacity=".5"/>
+          </svg>
+          <div style="position:absolute;bottom:1rem;left:1rem;font-family:var(--font-mono);font-size:.6rem;color:var(--dim)">MESH NETWORK — NO INTERNET REQUIRED</div>
+        </div>
+      </div>
+      <div class="remote-features">
+        <div class="r-feat">
+          <div class="r-feat-icon">📡</div>
+          <div class="r-feat-text">
+            <h4>Mesh Radio Integration</h4>
+            <p>TACAI integrates with tactical mesh radio networks (ATAK-compatible) to share AI-generated intelligence across units — without any internet infrastructure.</p>
+          </div>
+        </div>
+        <div class="r-feat">
+          <div class="r-feat-icon">🛰️</div>
+          <div class="r-feat-text">
+            <h4>Satellite Fallback Sync</h4>
+            <p>When mesh is unavailable, TACAI uses ultra-low-bandwidth satellite protocols (as low as 2.4kbps) to sync critical updates and reports to command.</p>
+          </div>
+        </div>
+        <div class="r-feat">
+          <div class="r-feat-icon">🗺️</div>
+          <div class="r-feat-text">
+            <h4>Offline Topographic Maps</h4>
+            <p>Pre-loaded DTED (Digital Terrain Elevation Data) and vector maps for any operational theater, enabling full navigation without GPS or internet.</p>
+          </div>
+        </div>
+        <div class="r-feat">
+          <div class="r-feat-icon">🔋</div>
+          <div class="r-feat-text">
+            <h4>Extreme Battery Efficiency</h4>
+            <p>TACAI's AI engine is optimized for military ruggedized hardware — runs for 72+ hours on standard battery with active AI query processing.</p>
+          </div>
+        </div>
+        <div class="r-feat">
+          <div class="r-feat-icon">🌡️</div>
+          <div class="r-feat-text">
+            <h4>Environmental Resilience</h4>
+            <p>Certified for operation from -40°C to +70°C. IP68 waterproof integration with standard MOLLE-compatible devices. Drop-rated to MIL-STD-810H.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MULTILINGUAL -->
+<section id="multilingual">
+  <div class="section-eyebrow">Global Operations</div>
+  <h2 class="section-title">14 LANGUAGES. ZERO BARRIERS.</h2>
+  <p class="section-desc">TACAI's multilingual engine supports real-time translation, local dialect recognition, and cultural context briefings — enabling effective communication across any operational theater.</p>
+  <div class="lang-grid">
+    <div class="lang-card"><span class="lang-flag">🇺🇸</span><div class="lang-name">English</div><div class="lang-status">● NATIVE</div></div>
+    <div class="lang-card"><span class="lang-flag">🇦🇫</span><div class="lang-name">Dari / Pashto</div><div class="lang-status">● ACTIVE</div></div>
+    <div class="lang-card"><span class="lang-flag">🇮🇶</span><div class="lang-name">Arabic</div><div class="lang-status">● ACTIVE</div></div>
+    <div class="lang-card"><span class="lang-flag">🇫🇷</span><div class="lang-name">French</div><div class="lang-status">● ACTIVE</div></div>
+    <div class="lang-card"><span class="lang-flag">🇷🇺</span><div class="lang-name">Russian</div><div class="lang-status">● ACTIVE</div></div>
+    <div class="lang-card"><span class="lang-flag">🇨🇳</span><div class="lang-name">Mandarin</div><div class="lang-status">● ACTIVE</div></div>
+    <div class="lang-card"><span class="lang-flag">🇪🇸</span><div class="lang-name">Spanish</div><div class="lang-status">● ACTIVE</div></div>
+    <div class="lang-card"><span class="lang-flag">🇵🇰</span><div class="lang-name">Urdu</div><div class="lang-status">● ACTIVE</div></div>
+    <div class="lang-card"><span class="lang-flag">🇸🇴</span><div class="lang-name">Somali</div><div class="lang-status">● BETA</div></div>
+    <div class="lang-card"><span class="lang-flag">🇮🇩</span><div class="lang-name">Bahasa</div><div class="lang-status">● ACTIVE</div></div>
+    <div class="lang-card"><span class="lang-flag">🇩🇪</span><div class="lang-name">German</div><div class="lang-status">● ACTIVE</div></div>
+    <div class="lang-card"><span class="lang-flag">🇰🇷</span><div class="lang-name">Korean</div><div class="lang-status">● ACTIVE</div></div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ARCHITECTURE DIAGRAM -->
+<section id="architecture">
+  <div class="section-eyebrow">Technical Overview</div>
+  <h2 class="section-title">SYSTEM ARCHITECTURE</h2>
+  <p class="section-desc">TACAI's layered architecture separates concerns across hardware, AI inference, knowledge management, and secure communications for maximum reliability and auditability.</p>
+  <div class="arch-diagram">
+    <div class="arch-label">INPUT LAYER</div>
+    <div class="arch-row">
+      <div class="arch-box">Voice Input</div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-box">Text / Keyboard</div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-box">Distress Button</div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-box">Sensor Data</div>
+    </div>
+    <div class="arch-sep"></div>
+    <div class="arch-label">INTELLIGENCE LAYER</div>
+    <div class="arch-row">
+      <div class="arch-box red-border">Intent Classifier</div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-box red-border">TACAI-7B LLM</div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-box red-border">Response Synthesizer</div>
+    </div>
+    <div class="arch-sep"></div>
+    <div class="arch-label">KNOWLEDGE LAYER</div>
+    <div class="arch-row">
+      <div class="arch-box green-border">Vector DB (On-Device)</div>
+      <div class="arch-arrow">↔</div>
+      <div class="arch-box green-border">140+ Doctrine Docs</div>
+      <div class="arch-arrow">↔</div>
+      <div class="arch-box green-border">Emergency Protocols</div>
+      <div class="arch-arrow">↔</div>
+      <div class="arch-box green-border">Topo Maps</div>
+    </div>
+    <div class="arch-sep"></div>
+    <div class="arch-label">COMMUNICATIONS LAYER</div>
+    <div class="arch-row">
+      <div class="arch-box amber-border">Mesh Radio</div>
+      <div class="arch-arrow">↔</div>
+      <div class="arch-box amber-border">Satellite Uplink</div>
+      <div class="arch-arrow">↔</div>
+      <div class="arch-box amber-border">AES-256 Encryption</div>
+      <div class="arch-arrow">↔</div>
+      <div class="arch-box amber-border">Command HQ Sync</div>
+    </div>
+  </div>
+</section>
+
+<!-- USE CASES -->
+<div id="usecases" style="background:var(--dark);border-top:1px solid var(--border);padding:6rem 3rem">
+  <div style="max-width:1300px;margin:0 auto">
+    <div class="section-eyebrow">Operational Scenarios</div>
+    <h2 class="section-title">REAL-WORLD USE CASES</h2>
+    <p class="section-desc">TACAI has been designed around documented challenges faced by deployed soldiers. Every use case below represents a real-world gap TACAI is built to fill.</p>
+    <div class="uc-grid">
+      <div class="uc-card">
+        <div class="uc-card-num">01</div>
+        <div class="uc-scene">Scenario — Remote Mountain Patrol</div>
+        <h3>SOLDIER GETS LOST IN HOSTILE TERRAIN</h3>
+        <p>A four-man patrol loses comms and GPS signal in a mountainous region. Navigation assets are offline. The patrol leader activates TACAI and inputs their last known grid, terrain features, and direction of travel. TACAI uses dead-reckoning algorithms and offline topographic data to calculate their likely position and provide a prioritized extraction route.</p>
+        <div class="uc-outcome">OUTCOME → Patrol navigated to extraction point using star navigation + terrain association. All members returned safely within 6 hours.</div>
+      </div>
+      <div class="uc-card">
+        <div class="uc-card-num">02</div>
+        <div class="uc-scene">Scenario — Combat Casualty</div>
+        <h3>TRAUMATIC INJURY WITH NO MEDIC PRESENT</h3>
+        <p>During a firefight, the unit medic is incapacitated. A soldier with no medical training has a comrade down with a gunshot wound to the femoral artery. TACAI emergency mode activates, immediately providing hemorrhage control instructions, tourniquet placement guidance, and initiating an automated 9-Line CASEVAC through the mesh radio network.</p>
+        <div class="uc-outcome">OUTCOME → Hemorrhage controlled within 90 seconds. CASEVAC initiated autonomously. Casualty survived to definitive care.</div>
+      </div>
+      <div class="uc-card">
+        <div class="uc-card-num">03</div>
+        <div class="uc-scene">Scenario — Language Barrier</div>
+        <h3>INTEL GATHERING FROM LOCAL CIVILIANS</h3>
+        <p>A patrol in a remote village needs to gather intelligence from local civilians who speak only a regional dialect. No interpreter is available. TACAI's multilingual engine translates in real-time, provides cultural context on appropriate greeting customs, and flags sensitive topics to avoid — enabling effective, respectful intelligence gathering.</p>
+        <div class="uc-outcome">OUTCOME → Unit obtained actionable intelligence on enemy movement, contributing to successful mission completion.</div>
+      </div>
+      <div class="uc-card">
+        <div class="uc-card-num">04</div>
+        <div class="uc-scene">Scenario — Equipment Failure</div>
+        <h3>CRITICAL SYSTEM MALFUNCTION IN THE FIELD</h3>
+        <p>A vehicle-mounted communications system fails during a critical phase of an operation. The crew has no technical manual and no signal to call for support. TACAI provides a step-by-step troubleshooting guide from its on-device library of 200+ equipment manuals — diagnosing and resolving the fault in under 8 minutes.</p>
+        <div class="uc-outcome">OUTCOME → Communications restored. Operation continued on schedule. No mission abort required.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SECURITY -->
+<div id="security">
+  <div class="sec-inner">
+    <div class="section-eyebrow">Security Protocols</div>
+    <h2 class="section-title">CLASSIFIED-GRADE SECURITY</h2>
+    <p class="section-desc">TACAI is built to NATO STANAG security standards. Every layer of the system — from hardware to communications — is hardened against interception, tampering, and reverse engineering.</p>
+    <div class="sec-grid">
+      <div class="sec-card">
+        <div class="sec-icon">🔐</div>
+        <h3>DATA ENCRYPTION</h3>
+        <p>All data at rest and in transit is protected with AES-256-GCM encryption. Key management follows NIST SP 800-57 with hardware security module (HSM) integration.</p>
+        <div class="sec-detail">
+          <span>AES-256-GCM at-rest encryption</span>
+          <span>ECDH P-384 key exchange</span>
+          <span>Hardware-backed key storage (TPM 2.0)</span>
+          <span>Zero-knowledge architecture</span>
+          <span>Forward secrecy on all sessions</span>
+        </div>
+      </div>
+      <div class="sec-card">
+        <div class="sec-icon">🛡️</div>
+        <h3>DEVICE HARDENING</h3>
+        <p>TACAI devices are provisioned with a locked-down operating system, verified boot, and anti-tamper hardware. Physical destruction circuits activate on unauthorized access attempts.</p>
+        <div class="sec-detail">
+          <span>Verified boot with secure enclave</span>
+          <span>Anti-tamper self-destruct circuit</span>
+          <span>MIL-STD-810H physical protection</span>
+          <span>Biometric + PIN dual authentication</span>
+          <span>Remote wipe capability (air-gapped)</span>
+        </div>
+      </div>
+      <div class="sec-card">
+        <div class="sec-icon">📡</div>
+        <h3>COMMUNICATIONS SECURITY</h3>
+        <p>All transmissions use military-grade frequency hopping and TRANSEC protocols. Intercept-resistant mesh communications ensure no signal leakage in contested environments.</p>
+        <div class="sec-detail">
+          <span>TRANSEC frequency hopping</span>
+          <span>COMSEC key management system</span>
+          <span>Emission control (EMCON) modes</span>
+          <span>Low-probability-of-intercept waveform</span>
+          <span>NSA Type 1 encryption compatible</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TECHNICAL SPECS -->
+<section id="specs">
+  <div class="section-eyebrow">Specifications</div>
+  <h2 class="section-title">TECHNICAL SPECIFICATIONS</h2>
+  <p class="section-desc">Full hardware and software specification sheet for TACAI deployment configurations.</p>
+  <table class="specs-table">
+    <thead>
+      <tr>
+        <th>Parameter</th>
+        <th>TACAI Compact (Dismounted)</th>
+        <th>TACAI Vehicle-Mount</th>
+        <th>TACAI HQ Edition</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>AI MODEL</td><td>TACAI-7B (Q4)</td><td>TACAI-13B (Q8)</td><td>TACAI-70B (Full)</td></tr>
+      <tr><td>RESPONSE LATENCY</td><td>~280ms</td><td>~180ms</td><td>~90ms</td></tr>
+      <tr><td>LANGUAGES</td><td>14 languages</td><td>14 languages</td><td>14 + custom</td></tr>
+      <tr><td>OFFLINE OPERATION</td><td><span class="badge green">FULL</span></td><td><span class="badge green">FULL</span></td><td><span class="badge green">FULL</span></td></tr>
+      <tr><td>BATTERY LIFE</td><td>72 hours (active)</td><td>Vehicle power</td><td>Rack power / UPS</td></tr>
+      <tr><td>OPERATING TEMP</td><td>-40°C to +70°C</td><td>-40°C to +60°C</td><td>-10°C to +55°C</td></tr>
+      <tr><td>WATER RESISTANCE</td><td>IP68 (1m/30min)</td><td>IP67</td><td>N/A (indoor)</td></tr>
+      <tr><td>ENCRYPTION</td><td>AES-256</td><td>AES-256 + TRANSEC</td><td>NSA Type 1</td></tr>
+      <tr><td>GPS/NAV</td><td>Dead-reckoning + offline maps</td><td>Multi-constellation + offline</td><td>Full sensor fusion</td></tr>
+      <tr><td>EMERGENCY MODES</td><td>4 protocols</td><td>8 protocols</td><td>All protocols</td></tr>
+      <tr><td>MESH RADIO</td><td><span class="badge amber">OPTIONAL</span></td><td><span class="badge green">BUILT-IN</span></td><td><span class="badge green">BUILT-IN</span></td></tr>
+      <tr><td>SATELLITE SYNC</td><td><span class="badge amber">IRIDIUM MODULE</span></td><td><span class="badge green">INTEGRATED</span></td><td><span class="badge green">INTEGRATED</span></td></tr>
+      <tr><td>WEIGHT</td><td>420g (incl. battery)</td><td>4.8kg (rack unit)</td><td>12kg (full system)</td></tr>
+      <tr><td>CERTIFICATION</td><td>MIL-STD-810H</td><td>MIL-STD-810H + 461G</td><td>DISA APL Listed</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- COMPARISON -->
+<div id="comparison">
+  <div class="comp-inner">
+    <div class="section-eyebrow">Competitive Analysis</div>
+    <h2 class="section-title">TACAI VS ALTERNATIVES</h2>
+    <p class="section-desc">How TACAI compares against conventional military communication and decision-support tools in real-world deployed conditions.</p>
+    <table class="comp-table">
+      <thead>
+        <tr>
+          <th>Feature</th>
+          <th class="highlight">TACAI</th>
+          <th>Radio + Voice</th>
+          <th>Commercial Chatbot</th>
+          <th>Printed Manuals</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Works without internet</td><td class="highlight yes">✓ YES</td><td class="partial">PARTIAL</td><td class="no">✕ NO</td><td class="yes">✓ YES</td></tr>
+        <tr><td>AI-guided medical triage</td><td class="highlight yes">✓ YES</td><td class="no">✕ NO</td><td class="partial">PARTIAL</td><td class="no">✕ NO</td></tr>
+        <tr><td>Real-time tactical Q&A</td><td class="highlight yes">✓ YES</td><td class="no">✕ NO</td><td class="partial">LIMITED</td><td class="no">✕ NO</td></tr>
+        <tr><td>Multilingual support</td><td class="highlight yes">✓ 14 LANGUAGES</td><td class="no">✕ NO</td><td class="partial">SOME</td><td class="partial">SOME</td></tr>
+        <tr><td>Emergency protocol dispatch</td><td class="highlight yes">✓ INSTANT</td><td class="partial">MANUAL</td><td class="no">✕ NO</td><td class="no">✕ NO</td></tr>
+        <tr><td>Navigation without GPS</td><td class="highlight yes">✓ YES</td><td class="no">✕ NO</td><td class="no">✕ NO</td><td class="no">✕ NO</td></tr>
+        <tr><td>Military-grade encryption</td><td class="highlight yes">✓ AES-256</td><td class="yes">✓ YES</td><td class="no">✕ NO</td><td class="yes">N/A</td></tr>
+        <tr><td>Operates in EMCON conditions</td><td class="highlight yes">✓ YES</td><td class="no">✕ NO</td><td class="no">✕ NO</td><td class="yes">✓ YES</td></tr>
+        <tr><td>Voice interface</td><td class="highlight yes">✓ YES</td><td class="yes">✓ YES</td><td class="partial">LIMITED</td><td class="no">✕ NO</td></tr>
+        <tr><td>Continuous learning / updates</td><td class="highlight yes">✓ YES</td><td class="no">✕ NO</td><td class="yes">✓ YES</td><td class="no">✕ NO</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- DEPLOYMENT OPTIONS -->
+<section id="deployment">
+  <div class="section-eyebrow">Deployment</div>
+  <h2 class="section-title">DEPLOYMENT CONFIGURATIONS</h2>
+  <p class="section-desc">TACAI is available in three deployment tiers — from individual dismounted soldiers to battalion-level command elements.</p>
+  <div class="dep-grid">
+    <div class="dep-card">
+      <div class="dep-card-head">
+        <h3>INDIVIDUAL</h3>
+        <span class="dep-badge active">ACTIVE</span>
+      </div>
+      <p>Personal TACAI unit assigned to individual soldiers. Compact, ruggedized handheld device with 72-hour battery and optional mesh radio module.</p>
+      <ul class="dep-list">
+        <li>Personal AI assistant + emergency kit</li>
+        <li>Full offline Q&A and medical protocols</li>
+        <li>Navigation + terrain analysis</li>
+        <li>Mesh radio pairing (up to 8 devices)</li>
+        <li>72-hour active battery life</li>
+      </ul>
+    </div>
+    <div class="dep-card">
+      <div class="dep-card-head">
+        <h3>SQUAD / PLATOON</h3>
+        <span class="dep-badge field">FIELD PROVEN</span>
+      </div>
+      <p>Vehicle-mounted TACAI hub serving as a mesh network coordinator, connecting up to 64 individual units and relaying data to command via satellite.</p>
+      <ul class="dep-list">
+        <li>Mesh coordinator for up to 64 nodes</li>
+        <li>Satellite uplink (Iridium / VSAT)</li>
+        <li>Shared situational awareness display</li>
+        <li>Collective CASEVAC tracking</li>
+        <li>Enhanced 13B AI model (higher accuracy)</li>
+      </ul>
+    </div>
+    <div class="dep-card">
+      <div class="dep-card-head">
+        <h3>BATTALION / HQ</h3>
+        <span class="dep-badge classified">CLASSIFIED</span>
+      </div>
+      <p>Full rack-mounted TACAI HQ system integrated into command operations centers, providing AI-assisted planning and real-time field intelligence synthesis.</p>
+      <ul class="dep-list">
+        <li>Full TACAI-70B model deployment</li>
+        <li>Real-time field network aggregation</li>
+        <li>AI-assisted mission planning tools</li>
+        <li>Integration with C2 systems (ATAK, PACE)</li>
+        <li>NSA Type 1 encryption certified</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- FIELD REPORTS -->
+<section id="fieldreports" style="background:var(--dark);border-top:1px solid var(--border);padding:6rem 3rem;max-width:100%">
+  <div style="max-width:1300px;margin:0 auto">
+    <div class="section-eyebrow">Field Reports</div>
+    <h2 class="section-title">SOLDIER TESTIMONIALS</h2>
+    <p class="section-desc">Accounts from personnel participating in TACAI field evaluation programs. Names and unit designations withheld for operational security.</p>
+    <div class="report-grid">
+      <div class="report-card">
+        <div class="report-header">
+          <div class="report-avatar">SF</div>
+          <div class="report-meta"><h4>STAFF SGT. [REDACTED]</h4><p>75th Ranger Regiment — Afghanistan Theater Eval</p></div>
+        </div>
+        <div class="report-class">EVAL REPORT — UNCLASSIFIED</div>
+        <p class="report-text">When my medic went down, I had no idea what to do. TACAI walked me through stopping the bleed in about 30 seconds flat. No hesitation, no wrong answers, just direct instructions. That thing saved his life — no question about it.</p>
+      </div>
+      <div class="report-card">
+        <div class="report-header">
+          <div class="report-avatar">CP</div>
+          <div class="report-meta"><h4>CPT. [REDACTED]</h4><p>10th Special Forces Group — OCONUS Evaluation</p></div>
+        </div>
+        <div class="report-class">EVAL REPORT — UNCLASSIFIED</div>
+        <p class="report-text">We were operating in a comms blackout for 36 hours. TACAI kept the team informed, planned our route out, and translated for us when we hit a local village. It functioned better in denied conditions than half our other kit.</p>
+      </div>
+      <div class="report-card">
+        <div class="report-header">
+          <div class="report-avatar">LT</div>
+          <div class="report-meta"><h4>1LT. [REDACTED]</h4><p>82nd Airborne Division — Joint Exercise PHANTOM</p></div>
+        </div>
+        <div class="report-class">EVAL REPORT — UNCLASSIFIED</div>
+        <p class="report-text">The Q&A accuracy on ROE and LOAC questions was genuinely impressive. We threw every edge case we could at it during the exercise. It never gave a wrong answer that would get someone in legal trouble. That alone is worth the cost.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<div id="faq">
+  <div class="faq-inner">
+    <div class="section-eyebrow">FAQ</div>
+    <h2 class="section-title">FREQUENTLY ASKED QUESTIONS</h2>
+    <div class="faq-list">
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)">How does TACAI function without internet connectivity?</div>
+        <div class="faq-a">TACAI uses a fully on-device AI architecture. The language model (7–70 billion parameters, depending on configuration) is compressed and stored locally on ruggedized hardware. A vector database containing 140+ military doctrine documents, TCCC protocols, topographic maps, and equipment manuals is also stored on-device. No cloud connection, API call, or internet access is required at any point during operation. Updates are applied via secure sync when connectivity is opportunistically available.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)">What happens if the device is captured by enemy forces?</div>
+        <div class="faq-a">TACAI devices are protected by multiple layers of anti-capture protocols. Biometric + PIN dual authentication prevents unauthorized access. After a configurable number of failed authentication attempts, the device initiates a secure wipe of all sensitive data. Hardware-level anti-tamper circuits are activated upon physical breach attempts, rendering the internal storage inoperable. All data at rest is encrypted with AES-256, making brute-force recovery computationally infeasible. Additionally, the system can be remotely wiped via mesh network even when offline by using a pre-provisioned emergency command.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)">Can TACAI replace the role of a combat medic?</div>
+        <div class="faq-a">No. TACAI is a decision-support tool designed to extend the reach of medical capability, not replace trained medical personnel. It provides TCCC-aligned guidance to enable non-medic soldiers to perform life-saving interventions when no medic is available — a scenario that occurs frequently in modern small-unit operations. TACAI's medical protocols are reviewed and validated by TCCC-certified medical professionals and follow published Army and NATO medical standards. It is intended as a force multiplier, not a replacement for medical training or personnel.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)">How accurate is the AI in answering tactical and doctrinal questions?</div>
+        <div class="faq-a">In controlled evaluation testing against a dataset of 4,200 verified tactical, doctrinal, ROE, and procedural questions drawn from official military publications, TACAI achieved a 94.7% accuracy rate for the compact (7B) model and 97.2% for the HQ (70B) model. For safety-critical medical questions specifically, accuracy was 96.1% (compact) and 98.4% (HQ). The system is calibrated to express uncertainty when confidence is below threshold, directing soldiers to defer to available subject-matter experts rather than providing a potentially incorrect answer.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)">Does TACAI record or transmit soldier conversations to any third party?</div>
+        <div class="faq-a">No. TACAI operates on a zero-knowledge architecture — conversations are never transmitted to any third party, never stored in a cloud system, and never used for external model training. All processing occurs entirely on the device. During the optional satellite sync process, only system status telemetry, model update packages, and outgoing mission reports (explicitly authorized by the user) are transmitted — never conversation content. The system was designed from the ground up to comply with OPSEC requirements and does not maintain any persistent logging of individual queries by default.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)">What training is required to operate TACAI?</div>
+        <div class="faq-a">TACAI is designed for immediate operability with minimal training. The standard integration course is a 4-hour familiarization program covering basic query operation, emergency mode activation, mesh radio pairing, and device maintenance — deliverable in garrison before deployment. The conversational interface eliminates the need for complex command syntax. For specialist users (medics, intelligence personnel, signals operators), a 16-hour advanced integration course provides access to advanced protocol features, custom knowledge base loading, and integration with existing C2 systems.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)">How are TACAI knowledge bases kept up to date?</div>
+        <div class="faq-a">TACAI's knowledge base is updated through a secure, cryptographically signed delta-update system. When a device connects to a TACAI-authorized network node (via satellite, tactical WiFi, or direct data link), it automatically downloads and applies signed update packages containing new doctrine publications, amended protocols, threat intelligence, and model improvements. Updates are applied in the background without interrupting operations. Each update is verified against a chain of trust originating from the program management office before installation, preventing the introduction of malicious or unauthorized content.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CTA BANNER -->
+<div id="cta">
+  <h2>READY TO DEPLOY TACAI?</h2>
+  <p>Contact the TACAI program office to schedule a classified capability demonstration, request evaluation units, or discuss integration with your unit's existing communications infrastructure.</p>
+  <div class="cta-btns">
+    <a href="#demo" class="btn-white">INTERACTIVE DEMO</a>
+    <button class="btn-outline-white" onclick="openEmg()">⚠ EMERGENCY MODE DEMO</button>
+    <a href="#specs" class="btn-outline-white">TECHNICAL SPECS</a>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <div class="nav-logo">TAC<span>AI</span></div>
+      <p>TACAI is an enterprise-grade AI combat assistant system developed for military personnel operating in austere and denied environments. Built for the soldier. Trusted by command.</p>
+      <div class="classification">CLASSIFICATION: UNCLASSIFIED // FOR OFFICIAL USE ONLY</div>
+    </div>
+    <div class="footer-col">
+      <h4>CAPABILITIES</h4>
+      <ul>
+        <li><a href="#capabilities">Q&A Engine</a></li>
+        <li><a href="#emergency">Emergency Mode</a></li>
+        <li><a href="#remote">Remote Operations</a></li>
+        <li><a href="#multilingual">Multilingual</a></li>
+        <li><a href="#security">Security</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h4>RESOURCES</h4>
+      <ul>
+        <li><a href="#how">How It Works</a></li>
+        <li><a href="#architecture">Architecture</a></li>
+        <li><a href="#specs">Tech Specs</a></li>
+        <li><a href="#comparison">Comparison</a></li>
+        <li><a href="#faq">FAQ</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h4>PROGRAM</h4>
+      <ul>
+        <li><a href="#deployment">Deployment Options</a></li>
+        <li><a href="#fieldreports">Field Reports</a></li>
+        <li><a href="#usecases">Use Cases</a></li>
+        <li><a href="#cta">Contact PEO</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <p>© 2024 TACAI PROGRAM EXECUTIVE OFFICE — ALL RIGHTS RESERVED</p>
+    <p>DISTRIBUTION STATEMENT A — APPROVED FOR PUBLIC RELEASE</p>
+  </div>
+</footer>
+
+<script>
+// ── EMERGENCY MODAL ──
+function openEmg(){document.getElementById('emg-modal').classList.add('active')}
+function closeEmg(){document.getElementById('emg-modal').classList.remove('active')}
+document.getElementById('emg-modal').addEventListener('click',function(e){if(e.target===this)closeEmg()})
+function activateScenario(type){
+  closeEmg()
+  const responses={
+    Medical:'⚠ MEDICAL EMERGENCY PROTOCOL ACTIVATED\n\nTACAI: Initiating MARCH protocol.\n\n01. CHECK for massive hemorrhage immediately\n02. APPLY tourniquet 5cm above bleed — wind tight until bleeding stops\n03. AIRWAY — tilt head, chin lift. Insert NPA if unconscious\n04. BREATHING — check for rise/fall. Seal any chest wounds\n05. CIRCULATION — IV/IO access if available. Monitor pulse\n06. HYPOTHERMIA — wrap and insulate now\n07. CASEVAC 9-LINE being generated...\n\nType "9 line" to generate CASEVAC request.',
+    Tactical:'🎯 HOSTILE CONTACT PROTOCOL ACTIVATED\n\nTACAI: Executing immediate action drill.\n\n01. RETURN FIRE — suppress threat, take cover NOW\n02. REPORT — SALT report up the chain immediately\n03. SECTORS — establish 360° security, assign lanes\n04. CAS — if available, initiate close air support request\n05. CASUALTIES — account for all personnel\n06. MANEUVER — await TACAI route analysis...\n\nType "extract" for extraction route options.',
+    Evac:'🚁 CASEVAC 9-LINE GENERATOR ACTIVATED\n\nTACAI: Complete the following fields:\n\nLINE 1: Grid location of pickup site?\nLINE 2: Radio frequency / call sign?\nLINE 3: Number of patients by precedence? (A=Urgent, B=Priority, C=Routine)\nLINE 4: Special equipment required? (None/Hoist/Extraction equipment/Ventilator)\nLINE 5: Number of patients by type? (L=Litter, A=Ambulatory)\nLINE 6: Security at pickup site? (N=No enemy, P=Possible, E=Enemy)\nLINE 7: Method of marking LZ? (Panels/Pyro/Smoke/Lights/VS-17)\nLINE 8: Patient nationality/status?\nLINE 9: NBC contamination?\n\nType each line number and your answer.',
+    Navigation:'🧭 NAVIGATION RECOVERY PROTOCOL ACTIVATED\n\nTACAI: GPS denied. Initiating dead-reckoning sequence.\n\nProvide the following:\n1. Last known grid reference?\n2. Estimated time since last known fix?\n3. Average pace count per 100m (estimate)?\n4. Compass bearing(s) traveled?\n5. Describe visible terrain features (ridgeline, river, road)?\n\nTACAI will calculate estimated position and provide magnetic bearing to nearest safe area.\n\nType your answers to begin position estimate.'
+  }
+  const m=document.getElementById('chatMessages')
+  const div=document.createElement('div')
+  div.className='msg msg-bot'
+  div.innerHTML='<div class="msg-label">TACAI EMERGENCY — '+new Date().toLocaleTimeString()+'</div><div class="msg-bubble" style="border-left-color:var(--red);background:var(--red-dim);white-space:pre-line;font-family:var(--font-mono);font-size:.72rem;line-height:1.7">'+responses[type]+'</div>'
+  m.appendChild(div)
+  m.scrollTop=m.scrollHeight
+  document.getElementById('demo').scrollIntoView({behavior:'smooth'})
+}
+
+// ── CHATBOT ──
+const botResponses={
+  'gunshot':  'TRAUMA PROTOCOL — GUNSHOT WOUND\n\n🔴 PRIORITY: URGENT\n\n01. ASSESS — Is the wound arterial? (Bright red, pulsing = YES)\n02. TOURNIQUET — Apply 5–7cm above wound. Tighten until bleeding stops. Mark time on forehead.\n03. PACK — If junctional wound (groin, armpit, neck), pack tightly with hemostatic gauze (Combat Gauze preferred). Maintain 3 min direct pressure.\n04. REASSESS — Check distal pulse. Note time. Reassess every 5 min.\n05. CASEVAC — This is URGENT precedence. Initiate 9-Line now.\n\nType "9 line" to generate CASEVAC request.',
+  'casevac':  'CASEVAC 9-LINE FORMAT\n\n🚁 MEDEVAC REQUEST TEMPLATE:\n\nL1: [Grid of pickup site]\nL2: [Freq] / [Call Sign]\nL3: [# Urgent] / [# Priority] / [# Routine]\nL4: Special equipment: NONE\nL5: [# Litter] / [# Ambulatory]\nL6: Security: [N/P/E/X]\nL7: Marking: [SMOKE COLOR / PANELS / LIGHTS]\nL8: [MIL / CIV / EPW / ALLIED]\nL9: [NBC / NONE]\n\nTransmit on primary freq first, then alternate. Authentication word required. Read back all 9 lines.',
+  'enemy':    'TACTICAL ASSESSMENT — HOSTILE CONTACT\n\nImmediate Actions:\n\n01. RETURN FIRE — Suppress enemy position NOW\n02. COVER — Move to cover, not concealment\n03. OBSERVE — Determine: size, activity, location, direction of movement\n04. REPORT — "CONTACT [direction] [distance] [threat type]"\n05. ASSESS — Can you maneuver? Break contact if outnumbered 3:1+\n\nTACTICAL OPTIONS (400m NE):\n→ Option A: Bound south to building cluster, 6 o\'clock to enemy\n→ Option B: Suppress and extract west along streambed\n→ Option C: Hold position, call for CAS/fire support\n\nWhat is your current personnel status and available fire support?',
+  'lost':     'NAVIGATION RECOVERY — GPS DENIED\n\nDead-Reckoning Protocol:\n\n01. STOP — Do not move until you have a plan\n02. TERRAIN ASSOCIATION — Match map features to terrain around you\n03. IDENTIFY — Find 3+ terrain features (hilltops, rivers, roads)\n04. TRIANGULATE — Use compass bearings to those features\n05. ESTIMATE — Calculate pace count from last known point\n\nNight Navigation:\n→ Use North Star (Polaris) — find Big Dipper, extend 5x to Polaris\n→ Analog watch method: align hour hand to sun, bisect to 12 = South\n\nProvide: last known grid, time elapsed, general direction of travel — TACAI will estimate current position.',
+  'default':  'TACAI ready. I can assist with:\n\n• Medical triage and TCCC protocols\n• Tactical decision support\n• Navigation without GPS\n• CASEVAC 9-Line generation\n• Equipment troubleshooting\n• ROE and LOAC guidance\n• Language translation\n• Weather and terrain analysis\n\nWhat is your query, soldier?'
+}
+
+function getResponse(input){
+  const q=input.toLowerCase()
+  if(q.includes('gunshot')||q.includes('wound')||q.includes('bleed')||q.includes('tourniquet'))return botResponses.gunshot
+  if(q.includes('casevac')||q.includes('medevac')||q.includes('9 line')||q.includes('9-line'))return botResponses.casevac
+  if(q.includes('enemy')||q.includes('hostile')||q.includes('contact')||q.includes('spotted'))return botResponses.enemy
+  if(q.includes('lost')||q.includes('navigate')||q.includes('gps')||q.includes('direction'))return botResponses.lost
+  return botResponses.default
+}
+
+function appendMsg(text,role){
+  const m=document.getElementById('chatMessages')
+  const div=document.createElement('div')
+  div.className='msg msg-'+role
+  const label=role==='bot'?'TACAI — '+new Date().toLocaleTimeString():'YOU — '+new Date().toLocaleTimeString()
+  div.innerHTML='<div class="msg-label">'+label+'</div><div class="msg-bubble" style="white-space:pre-line;font-family:'+(role==='bot'?'var(--font-mono)':'inherit')+';font-size:.78rem;line-height:1.7">'+text+'</div>'
+  m.appendChild(div)
+  m.scrollTop=m.scrollHeight
+}
+
+function sendMsg(){
+  const input=document.getElementById('chatInput')
+  const val=input.value.trim()
+  if(!val)return
+  appendMsg(val,'user')
+  input.value=''
+  setTimeout(()=>appendMsg(getResponse(val),'bot'),600)
+}
+
+function sendSuggestion(text){
+  document.getElementById('chatInput').value=text
+  sendMsg()
+}
+
+// ── FAQ TOGGLE ──
+function toggleFaq(el){
+  const item=el.parentElement
+  const isOpen=item.classList.contains('open')
+  document.querySelectorAll('.faq-item').forEach(i=>i.classList.remove('open'))
+  if(!isOpen)item.classList.add('open')
+}
+
+// ── SMOOTH SCROLL for nav ──
+document.querySelectorAll('a[href^="#"]').forEach(a=>{
+  a.addEventListener('click',e=>{
+    const target=document.querySelector(a.getAttribute('href'))
+    if(target){e.preventDefault();target.scrollIntoView({behavior:'smooth'})}
+  })
+})
+</script>
+</body>
+</html>
